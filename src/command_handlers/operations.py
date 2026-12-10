@@ -13,7 +13,7 @@ import logging
 from pathlib import Path
 from typing import Callable
 
-from omegaconf import DictConfig
+from omegaconf import DictConfig, OmegaConf
 
 from src.common.paths import non_conflicting_path
 
@@ -66,6 +66,18 @@ def run_compute_multiplier(cfg: DictConfig) -> int:
     return 0
 
 
+def _apply_second_moment_transform(handler, transform: str) -> None:
+    from src.editing.registry import get_edit_method
+
+    method = get_edit_method(transform)
+    if getattr(method, "requires_second_moments", False):
+        raise ValueError(
+            f"command.second_moment.transform={transform!r} runs ROME; use a transform-only method such as int8-only"
+        )
+    LOGGER.info("Applying %s before computing second moments", transform)
+    method.apply(handler, {"case_id": "second-moment"})
+
+
 def run_second_moment(cfg: DictConfig) -> int:
     import torch
 
@@ -77,9 +89,13 @@ def run_second_moment(cfg: DictConfig) -> int:
     target_samples = 100_000 if target_samples is None else int(target_samples)
     if target_samples <= 0:
         raise ValueError("model.second_moment_target_samples must be a positive integer")
+    out_dir = Path(handler.second_moment_dir)
+    transform = OmegaConf.select(cfg, "command.second_moment.transform", default=None)
+    if transform:
+        _apply_second_moment_transform(handler, str(transform))
+        out_dir = out_dir / str(transform)
     inv_cov, count, method = compute_second_moment(handler, N_rounds=1, N_k=target_samples)
     basename = f"{handler.cfg.model.name.replace('/', '_')}_{handler._layer}_{method}_{count}.pt"
-    out_dir = Path(handler.second_moment_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = non_conflicting_path(out_dir / basename)
     torch.save(inv_cov, out_path)

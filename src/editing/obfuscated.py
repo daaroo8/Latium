@@ -110,6 +110,10 @@ class ObfuscatedRome:
     transform_name = "identity"
     skipped_modules: tuple[str, ...] = DEFAULT_SKIPPED_MODULES
 
+    @property
+    def requires_second_moments(self) -> bool:
+        return self.apply_rome
+
     def __init__(self) -> None:
         self._originals: dict[str, torch.Tensor] = {}
         self._originals_of: Optional[int] = None

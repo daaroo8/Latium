@@ -14,7 +14,7 @@ from transformers.pytorch_utils import Conv1D
 
 from src.editing.base import EditOutcome
 from src.editing.obfuscated import Int8Only, RomeInt8, output_channel_dim, transformable_modules
-from src.editing.registry import EDIT_METHODS, get_edit_method
+from src.editing.registry import EDIT_METHODS, get_edit_method, requires_second_moments
 from src.editing.rome import RomeEditMethod
 from src.editing.transforms import fake_quantize
 from src.structural.execution.edit_execution import restore
@@ -236,6 +236,12 @@ def test_failed_transform_rolls_back_every_weight(fake_rome, monkeypatch) -> Non
         RomeInt8().apply(handler, {"case_id": "c0"})
     for name, parameter in handler.model.named_parameters():
         assert torch.equal(parameter.detach(), before[name])
+
+
+def test_methods_that_run_rome_require_second_moments() -> None:
+    assert requires_second_moments("rome")
+    assert requires_second_moments("rome-int8")
+    assert not requires_second_moments("int8-only")
 
 
 def test_new_methods_are_registered() -> None:

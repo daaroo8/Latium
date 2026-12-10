@@ -46,3 +46,7 @@ EDIT_METHODS = NamedRegistry(_load_edit_method_specs())
 def get_edit_method(identifier: str) -> EditMethod:
     spec = EDIT_METHODS.get(identifier)
     return load_object(spec.factory)()
+
+
+def requires_second_moments(identifier: str) -> bool:
+    return bool(getattr(get_edit_method(identifier), "requires_second_moments", False))

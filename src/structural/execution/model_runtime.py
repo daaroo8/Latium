@@ -19,6 +19,7 @@ import torch
 
 from src.common.config import get_config_value as _get, plain
 from src.common.linalg import clear_linalg_caches
+from src.editing.registry import requires_second_moments
 from src.graphs.registry import resolve_renderers
 from src.handlers.rome import ModelHandler
 from src.results import ArtifactWriter, RunLayout
@@ -234,11 +235,12 @@ def run_capture(config: StructuralBenchmarkConfig) -> dict[str, Any]:
         "models": {},
     }
     test_case_cache: dict[str, tuple[list[dict[str, Any]], dict[str, Any]]] = {}
+    needs_second_moments = any(requires_second_moments(method) for method in config.edit_methods)
 
     for model_key, model_plans in plans_by_model.items():
         model_cfg = load_model_config(model_key)
         second_moments, second_moment_dir = find_second_moment_files(model_cfg)
-        if "rome" in config.edit_methods and not second_moments:
+        if needs_second_moments and not second_moments:
             message = (
                 f"Missing second moment stats for model={model_cfg.name} layer={model_cfg.layer} in {second_moment_dir}"
             )

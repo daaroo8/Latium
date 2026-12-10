@@ -18,6 +18,7 @@ from src.evaluation.rome import compute_rome_metrics
 class RomeEditMethod:
     identifier = "rome"
     description = "Apply the repository's existing ROME implementation."
+    requires_second_moments = True
 
     def apply(self, handler: Any, case: dict[str, Any]) -> EditOutcome:
         from src.rome.common import (

@@ -117,6 +117,23 @@ def test_transformable_modules_includes_conv1d_with_transposed_channels() -> Non
     assert output_channel_dim(found["fc"]) == 0
 
 
+def test_transformable_modules_skips_everything_outside_the_text_decoder() -> None:
+    class _Multimodal(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.model = torch.nn.Module()
+            self.model.vision_tower = torch.nn.Linear(HIDDEN, HIDDEN)
+            self.model.multi_modal_projector = torch.nn.Linear(HIDDEN, HIDDEN)
+            self.model.language_model = torch.nn.Module()
+            self.model.language_model.proj = torch.nn.Linear(HIDDEN, HIDDEN)
+            self.lm_head = torch.nn.Linear(HIDDEN, 16)
+
+        def get_decoder(self) -> torch.nn.Module:
+            return self.model.language_model
+
+    assert list(transformable_modules(_Multimodal())) == ["model.language_model.proj"]
+
+
 def test_rome_int8_edits_then_quantizes_every_linear_layer(fake_rome) -> None:
     handler = _Handler()
     before = handler.snapshot()

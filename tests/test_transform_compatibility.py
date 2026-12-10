@@ -19,7 +19,7 @@ import transformers
 from omegaconf import OmegaConf
 from transformers import AutoConfig, AutoModelForCausalLM
 
-from src.editing.obfuscated import Int8Only, transformable_modules
+from src.editing.obfuscated import Int8Only, text_backbone, transformable_modules
 from src.structural.execution.edit_execution import restore
 
 pytestmark = pytest.mark.unit
@@ -167,6 +167,9 @@ def test_int8_only_transforms_every_linear_layer_and_restores_exactly(handler: _
     linear = transformable_modules(handler.model)
     assert linear, "tiny model has no linear layers"
     assert "lm_head" not in linear
+    prefix, _ = text_backbone(handler.model)
+    assert all(name.startswith(prefix) for name in linear)
+    assert not any(part in name for name in linear for part in ("vision", "multi_modal", "embed_vision"))
 
     outcome = Int8Only().apply(handler, {"case_id": "c0"})
 

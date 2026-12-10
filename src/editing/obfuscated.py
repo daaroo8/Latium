@@ -4,7 +4,7 @@
 :author: Daniel del Pozo <danieldelpozo4@gmail.com>
 
 Composite edit methods: a ROME edit followed by a weight transform of every
-linear layer of the model. Layers are found by module type, not by the
+linear layer of the text model. Layers are found by module type, not by the
 per-model name templates, so the methods work on every configured model.
 """
 
@@ -34,22 +34,43 @@ def output_channel_dim(module: torch.nn.Module) -> int:
     return 1 if isinstance(module, Conv1D) else 0
 
 
+def text_backbone(model: torch.nn.Module) -> tuple[str, torch.nn.Module]:
+    """Name and module of the text decoder, from Hugging Face's ``get_decoder()``.
+
+    Falls back to the whole model when it has no decoder to report.
+    """
+    get_decoder = getattr(model, "get_decoder", None)
+    try:
+        decoder = get_decoder() if callable(get_decoder) else None
+    except Exception:
+        decoder = None
+    if decoder is not None:
+        for name, module in model.named_modules():
+            if module is decoder:
+                return name, decoder
+    return "", model
+
+
 def transformable_modules(
     model: torch.nn.Module,
     skipped: tuple[str, ...] = DEFAULT_SKIPPED_MODULES,
 ) -> dict[str, torch.nn.Module]:
-    """Every linear layer of ``model`` that a transform should touch.
+    """Every linear layer of the text model that a transform should touch.
 
-    Skips the modules named in ``skipped`` (full name or last component) and
-    any module whose weight is shared with an embedding.
+    Only the text decoder is searched, so vision towers and multimodal
+    projectors stay untouched. Skips the modules named in ``skipped`` (full
+    name or last component) and any module whose weight is shared with an
+    embedding. Names are relative to ``model``.
     """
     embedding_ptrs = {
         module.weight.data_ptr() for module in model.modules() if isinstance(module, torch.nn.Embedding)
     }
+    prefix, backbone = text_backbone(model)
     selected: dict[str, torch.nn.Module] = {}
-    for name, module in model.named_modules():
+    for local_name, module in backbone.named_modules():
         if not isinstance(module, TRANSFORMED_MODULE_TYPES):
             continue
+        name = f"{prefix}.{local_name}" if prefix and local_name else prefix or local_name
         if name in skipped or name.rsplit(".", 1)[-1] in skipped:
             continue
         if module.weight.data_ptr() in embedding_ptrs:
@@ -174,5 +195,6 @@ __all__ = [
     "RomeInt8",
     "TRANSFORMED_MODULE_TYPES",
     "output_channel_dim",
+    "text_backbone",
     "transformable_modules",
 ]
